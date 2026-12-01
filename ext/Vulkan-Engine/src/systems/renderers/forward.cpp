@@ -23,6 +23,10 @@ void ForwardRenderer::on_before_render(Core::Scene* const scene) {
         m_hasPendingScatterDistance = false; // clear first; passes now exist so apply directly
         set_sss_scatter_distance(m_pendingScatterDistance);
     }
+    if (m_hasPendingMaxScatter) {
+        m_hasPendingMaxScatter = false; // clear first; passes now exist so apply directly
+        set_sss_max_scatter(m_pendingMaxScatter);
+    }
 
     // Flush deferred DoF config (queued from the scene JSON before passes existed).
     if (m_pendingDoF.set) {

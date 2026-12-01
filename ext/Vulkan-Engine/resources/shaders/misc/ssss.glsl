@@ -20,7 +20,8 @@ void main() {
 //
 // Multiple scattering only: the diffuse irradiance written by the forward pass is
 // blurred with Burley's normalized diffusion profile, using one global per-channel
-// scatter distance. The reflected (diffIrr) and transmitted (backIrr) Lambert
+// scatter distance (a colour, scatterDistance.rgb, times a scale, maxScatter — as
+// ssss_humans.glsl scales its LUT colour). The reflected (diffIrr) and transmitted (backIrr) Lambert
 // irradiances are blurred separately, the transmitted one with the kernel radius
 // scaled by SCATTER_FACTOR: light that crossed the blade has travelled further
 // inside it. Light through the blade itself comes from the thin-surface BSDF's
@@ -49,7 +50,7 @@ layout(set = 0, binding = 6) uniform SSSBlock {
     vec4  samples[64];
 
     int   sampleCount;
-    float _unused0;         // maxScatter      (skin version only)
+    float maxScatter;       // scale of scatterDistance (view-space = world units)
     float _unused1;         // extinctionCoeff (skin version only)
     float _unused2;         // Fdr             (skin version only)
 
@@ -57,7 +58,7 @@ layout(set = 0, binding = 6) uniform SSSBlock {
 
     layout(offset = 1056) mat4 projection;
     mat4 invProjection;
-    vec4 scatterDistance;   // xyz = per-channel Burley scatter distance d, view-space (= world) units
+    vec4 scatterDistance;   // xyz = per-channel Burley scatter distance colour (d = xyz * maxScatter)
 } sss;
 
 // --- Outputs ----------------------------------------------------------------
@@ -154,7 +155,7 @@ void main() {
         return;
     }
 
-    vec3 d = max(sss.scatterDistance.xyz, vec3(EPS));
+    vec3 d = max(sss.scatterDistance.xyz * sss.maxScatter, vec3(EPS));
 
     // -------------------------------------------------------------------------
     // Multiple scattering

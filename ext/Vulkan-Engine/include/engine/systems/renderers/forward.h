@@ -45,6 +45,8 @@ class ForwardRenderer : public BaseRenderer
     std::string      m_pendingScatterLut;  // deferred until renderer is initialized
     Vec3             m_pendingScatterDistance{0.0f}; // deferred SSS scatter distance
     bool             m_hasPendingScatterDistance = false;
+    float            m_pendingMaxScatter = 0.0f;     // deferred SSS max scatter
+    bool             m_hasPendingMaxScatter = false;
 
     // Deferred DoF config — scene JSON is parsed before passes exist, so the
     // requested settings are stashed and flushed in on_before_render().
@@ -113,15 +115,24 @@ class ForwardRenderer : public BaseRenderer
     }
 
     // SSS parameters
+    // Scale of the SSS scatter distance (view-space / world units): the leaf
+    // ssss.glsl blurs with d = scatter distance colour * max scatter.
     inline float get_sss_max_scatter() const {
-        if (m_passes[SSS_PASS]) return static_cast<Core::SSSPass*>(m_passes[SSS_PASS])->get_max_scatter();
-        return 1.0f;
+        if (m_hasPendingMaxScatter) return m_pendingMaxScatter;
+        if (m_passes.size() > SSS_PASS && m_passes[SSS_PASS])
+            return static_cast<Core::SSSPass*>(m_passes[SSS_PASS])->get_max_scatter();
+        return 0.0f;
     }
     inline void set_sss_max_scatter(float s) {
-        if (m_passes[SSS_PASS]) static_cast<Core::SSSPass*>(m_passes[SSS_PASS])->set_max_scatter(s);
+        if (!m_initialized || m_passes.size() <= SSS_PASS || !m_passes[SSS_PASS]) {
+            m_pendingMaxScatter    = s; // defer until passes are created
+            m_hasPendingMaxScatter = true;
+            return;
+        }
+        static_cast<Core::SSSPass*>(m_passes[SSS_PASS])->set_max_scatter(s);
     }
-    // Global per-channel Burley scatter distance d (view-space / world units) that
-    // the leaf ssss.glsl blurs with.
+    // Global per-channel Burley scatter distance colour (the ratio between
+    // channels, scaled by max scatter) that the leaf ssss.glsl blurs with.
     inline Vec3 get_sss_scatter_distance() const {
         if (m_hasPendingScatterDistance) return m_pendingScatterDistance;
         if (m_passes.size() > SSS_PASS && m_passes[SSS_PASS])

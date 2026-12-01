@@ -68,12 +68,14 @@ Hair rendering uses the forward path because hair fibers benefit from hardware M
 multiple scattering only — the forward pass's diffuse-irradiance MRT is blurred with Burley's
 normalized diffusion profile (64 taps importance-sampled for d = 1 in `SSSPass::generate_samples`,
 IGN-jittered, laid out in the view-space XY plane and reweighted by the real 3D distance) using one
-**global per-channel** scatter distance (vec3; `renderer.sss_scatter_distance` →
+**global per-channel** scatter distance `d = scatterDistance.rgb · maxScatter`, the same split as
+`ssss_humans.glsl` (LUT colour × `maxScatter`). The colour is `renderer.sss_scatter_distance` →
 `ForwardRenderer::set_sss_scatter_distance` → `SSSPass::m_scatterDistance` → the UBO's `vec4
-scatterDistance`, **appended after `invProjection`** so the skin shader's layout is untouched; meant to
-be optimised by inverse rendering). The renderer panel (UI only) edits it as Scatter Color (picker,
-normalized) × Scatter Distance (scalar) and sends `normalize(color) · distance`; it re-derives the two
-from the vec3 whenever that is changed elsewhere (`ForwardRendererWidget::m_lastScatterVector`). Taps are importance-sampled
+scatterDistance` (**appended after `invProjection`** so the skin shader's layout is untouched); the
+scale is `renderer.sss_max_scatter` → `set_sss_max_scatter` → `SSSPass::m_maxScatter` → the UBO's
+`maxScatter` (shared slot with the skin shader). Both are deferred until the passes exist, and both are
+meant to be optimised by inverse rendering. Renderer panel: **Scatter Distance** (colour picker) +
+**Max Scatter** (float). Defaults: colour `[1,1,1]`, max scatter `0.05`. Taps are importance-sampled
 for the widest channel and each channel is reweighted and normalised separately, as in the skin shader.
 The reflected (`outDiffuseIrr`) and transmitted (`outBackIrr`) Lambert irradiances are blurred
 **separately** by `blurIrradiance()`, the transmitted one with the kernel radius × `SCATTER_FACTOR`

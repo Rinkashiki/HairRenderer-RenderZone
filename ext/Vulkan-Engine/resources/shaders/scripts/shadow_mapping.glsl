@@ -17,7 +17,8 @@ float filterPCF(sampler2DArray shadowMap ,int lightId ,int kernelSize, float ext
 
 }
 
-float computeShadow(sampler2DArray shadowMap ,LightUniform light, int lightId, vec3 fragModelPos) {
+// hardCodedBias > 0 overrides the light's depth bias (light.shadowData.x).
+float computeShadow(sampler2DArray shadowMap ,LightUniform light, int lightId, vec3 fragModelPos, float hardCodedBias) {
 
     vec4 pos_lightSpace = light.viewProj * vec4(fragModelPos, 1.0);
 
@@ -28,8 +29,13 @@ float computeShadow(sampler2DArray shadowMap ,LightUniform light, int lightId, v
     if(projCoords.z > 1.0 || projCoords.z < 0.0)
         return 1.0;
     
-    return 1.0 - filterPCF(shadowMap, lightId,int(light.shadowData.w), light.shadowData.y, projCoords, light.shadowData.x);
+    float bias = hardCodedBias > 0.0 ? hardCodedBias : light.shadowData.x;
+    return 1.0 - filterPCF(shadowMap, lightId,int(light.shadowData.w), light.shadowData.y, projCoords, bias);
 
+}
+
+float computeShadow(sampler2DArray shadowMap ,LightUniform light, int lightId, vec3 fragModelPos) {
+    return computeShadow(shadowMap, light, lightId, fragModelPos, 0.0);
 }
 
 
@@ -71,10 +77,15 @@ vec3 biasShadowReceiver(sampler2DArray shadowMap, LightUniform light, vec3 fragM
          + L * (texelWorld * reach * tanT * SHADOW_SLOPE_SCALE);
 }
 
-float computeShadow(sampler2DArray shadowMap, LightUniform light, int lightId, vec3 fragModelPos, vec3 N, vec3 L) {
+float computeShadow(sampler2DArray shadowMap, LightUniform light, int lightId, vec3 fragModelPos, vec3 N, vec3 L,
+                    float hardCodedBias) {
     float texelWorld, reach;
     vec3 biasedPos = biasShadowReceiver(shadowMap, light, fragModelPos, N, L, texelWorld, reach);
-    return computeShadow(shadowMap, light, lightId, biasedPos);
+    return computeShadow(shadowMap, light, lightId, biasedPos, hardCodedBias);
+}
+
+float computeShadow(sampler2DArray shadowMap, LightUniform light, int lightId, vec3 fragModelPos, vec3 N, vec3 L) {
+    return computeShadow(shadowMap, light, lightId, fragModelPos, N, L, 0.0);
 }
 
 // Lateral-scattering shadow for thin translucent surfaces lit from behind (leaves).

@@ -80,7 +80,8 @@
       1.0
     ],
     "sss_scatter_lut": "textures/scatterDistance/monk05.png",
-    "sss_scatter_distance": [0.05, 0.05, 0.05],
+    "sss_scatter_distance": [1.0, 1.0, 1.0],
+    "sss_max_scatter": 0.05,
     "msaa": 8,
     "dof": {
       "enabled": true,

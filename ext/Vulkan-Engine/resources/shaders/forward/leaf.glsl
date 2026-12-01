@@ -199,7 +199,7 @@ void main() {
                     vec3 Lw = scene.lights[i].type != DIRECTIONAL_LIGHT
                             ? normalize((camera.invView * vec4(scene.lights[i].position.xyz, 1.0)).xyz - v_modelPos)
                             : normalize(mat3(camera.invView) * scene.lights[i].position.xyz);
-                    shadowFactor = computeShadow(shadowMap, scene.lights[i], i, v_modelPos, normalize(v_modelNormal), Lw);
+                    shadowFactor = computeShadow(shadowMap, scene.lights[i], i, v_modelPos, normalize(v_modelNormal), Lw, 0.15);
                 }
                 if(scene.lights[i].shadowType == 1) //VSM
                     shadowFactor = computeVarianceShadow(shadowMap, scene.lights[i], i, v_modelPos);

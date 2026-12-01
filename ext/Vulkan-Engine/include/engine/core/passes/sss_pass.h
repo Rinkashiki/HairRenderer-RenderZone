@@ -59,7 +59,7 @@ class SSSPass : public BasePass
         Vec2  _pad0;                // align projection to 16-byte boundary at offset 1056
         Mat4  projection;
         Mat4  invProjection;
-        Vec4  scatterDistance;      // xyz = per-channel Burley scatter distance d (leaf ssss.glsl).
+        Vec4  scatterDistance;      // xyz = per-channel Burley scatter distance colour (leaf ssss.glsl, × maxScatter).
                                     // Appended last so ssss_humans.glsl's layout is unchanged.
     };
 
@@ -88,8 +88,8 @@ class SSSPass : public BasePass
 
     // Parameters
     int   m_sampleCount     = static_cast<int>(MAX_SAMPLES);
-    float m_maxScatter      = 0.05f;  // ssss_humans.glsl only (scales the thickness LUT)
-    Vec3  m_scatterDistance = Vec3(0.05f); // per-channel d for the leaf ssss.glsl
+    float m_maxScatter      = 0.05f;      // scales m_scatterDistance (ssss.glsl) / the thickness LUT (ssss_humans.glsl)
+    Vec3  m_scatterDistance = Vec3(1.0f); // per-channel colour for the leaf ssss.glsl: d = colour * m_maxScatter
     float m_extinctionCoeff = 5.0f;
     float m_Fdr             = 0.028f;
     int   m_sssEnabled      = 1; // separate from m_enabled; controls UBO flag

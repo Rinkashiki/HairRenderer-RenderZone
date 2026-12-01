@@ -468,6 +468,41 @@ Remaining steps once the bundling is fixed:
 
 ## Done
 
+### Device lost at startup on small screens — passes sized from the requested window, not the swapchain (2026-11-28)
+
+**Issue found:** ZoneRenderer aborted at startup with `VK_ERROR_DEVICE_LOST` (`device.cpp:916`, `wait`), preceded by
+`vkCreateFramebuffer(): pAttachments[0] … height (765) smaller than the corresponding framebuffer height (1024)` ×3.
+Kernel log: NVIDIA `Xid 13, 3D HEIGHT CT Violation` (rasterising past the bottom of the colour target). The app requests a
+fixed 1024×1024 window; over Chrome Remote Desktop the screen is 1536×826, so the window manager shrinks it during
+`glfwCreateWindow` — before the size callback is installed, so the event is lost and `m_window->get_extent()` keeps 1024.
+The swapchain takes the surface's real extent (765 tall) while `create_passes()` sizes every pass from the window extent,
+so the presenting pass's framebuffer was taller than the swapchain image. Latent before: the Oct-13 trace already had the
+same error at 1016 vs 1024 (8 px over didn't fault; 259 px did). Not related to the shader edits.
+
+**Solution implemented:** `BaseRenderer::init()` (`renderer.cpp`) syncs the window extent to the swapchain extent right
+after `Device::init` and before `create_passes()` (mirrors what `update_passes()` already does on resize).
+
+**Verified:** Debug `./ZoneRenderer --frames 30 --log-level warn` → exit 0, no framebuffer error, no new Xid. Remaining
+validation messages (device layers, descriptor pool sizing, semaphore reuse) are pre-existing.
+
+### Leaf SSS: `maxScatter` back in `ssss.glsl`, colour + float in the UI (2026-10-19)
+
+The leaf shader now does what `ssss_humans.glsl` does: the per-channel scatter distance is a
+colour scaled by `maxScatter`, `d = scatterDistance.rgb · maxScatter` (the UBO's `_unused0`
+became `maxScatter` again; layout unchanged). The UI-only colour/scalar split from 2026-10-13 was
+removed (`ForwardRendererWidget::m_scatterColor / m_scatterDistance / m_lastScatterVector`
+deleted). The SSS panel now shows **Scatter Distance** (`ColorEdit3`, float display, 0–1) and
+**Max Scatter** (`DragFloat`, 0–10), both bound straight to the renderer.
+- `SSSPass::m_scatterDistance` default `0.05` → `[1,1,1]` (`m_maxScatter` stays `0.05`, so the
+  effective default `d` is unchanged).
+- `ForwardRenderer::{get,set}_sss_max_scatter` are now bounds-safe and deferred like the scatter
+  distance (flushed in `on_before_render`); before, they indexed `m_passes` unchecked.
+- New scene key `renderer.sss_max_scatter` (`LoadResult::{hasSssMaxScatter,sssMaxScatter}`,
+  applied by both ZoneRenderer and ZoneExporter). `plant_test.json` migrated to
+  `sss_scatter_distance: [1,1,1]` + `sss_max_scatter: 0.05` (same effective `d = 0.05`).
+**Verified:** builds; `ZoneRenderer --frames 10` on `plant_test.json` exits cleanly and the shader compiles.
+The trace holds only pre-existing messages (no SSS / descriptor entries). Pending: user visual check.
+
 ### SSS scatter distance edited as colour + scalar in the UI (2026-10-13)
 
 The renderer panel's SSS section now shows **Scatter Color** (picker) and **Scatter Distance**

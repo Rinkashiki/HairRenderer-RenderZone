@@ -47,7 +47,9 @@ struct LoadResult {
     // `renderer` is passed to load_scene_json (ZoneExporter's synchronous path).
     std::string sssScatterLut; // absolute path, empty if not declared
     bool        hasSssScatterDistance = false; // renderer.sss_scatter_distance declared
-    Vec3        sssScatterDistance{0.0f};      // per-channel d (a number is broadcast)
+    Vec3        sssScatterDistance{0.0f};      // per-channel colour (a number is broadcast)
+    bool        hasSssMaxScatter = false;      // renderer.sss_max_scatter declared
+    float       sssMaxScatter    = 0.0f;       // scale: d = sssScatterDistance * sssMaxScatter
     DoFSettings dof;
 };
 

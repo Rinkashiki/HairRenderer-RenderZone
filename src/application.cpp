@@ -154,6 +154,8 @@ void ZoneRenderer::setup() {
             fwd->load_sss_scatter_lut(result.sssScatterLut);
         if (result.hasSssScatterDistance)
             fwd->set_sss_scatter_distance(result.sssScatterDistance);
+        if (result.hasSssMaxScatter)
+            fwd->set_sss_max_scatter(result.sssMaxScatter);
         if (result.dof.set)
             fwd->configure_dof(result.dof.enabled, result.dof.focusDistance, result.dof.focusRange,
                                result.dof.nearBlurScale, result.dof.farBlurScale, result.dof.maxCoC);

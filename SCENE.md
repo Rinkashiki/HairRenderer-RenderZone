@@ -416,7 +416,8 @@ Setting a skybox implicitly enables IBL.
 "renderer": {
   "clear_color":     [0.0, 0.0, 0.0, 1.0],
   "sss_scatter_lut": "textures/scatterDistance.png",
-  "sss_scatter_distance": [0.05, 0.05, 0.05],
+  "sss_scatter_distance": [1.0, 1.0, 1.0],
+  "sss_max_scatter": 0.05,
   "msaa":            8
 }
 ```
@@ -425,7 +426,8 @@ Setting a skybox implicitly enables IBL.
 |-------|-------|
 | `clear_color` | Returned in `LoadResult.clearColor`; the application is responsible for applying it during renderer construction (ZoneRenderer sets it in `init()` before `setup()`; ZoneExporter does the same). |
 | `sss_scatter_lut` | Path applied to `ForwardRenderer::load_sss_scatter_lut` if `renderer` is non-null. Deferred internally if the renderer hasn't initialized yet. Since the leaf SSS rewrite the SSS pass no longer samples it; only `physically_based.glsl` uses it (forward binding 14: d'Eon detail-normal blur, sheen tint). |
-| `sss_scatter_distance` | Global **per-channel** Burley scatter distance `d` (`[r, g, b]`, or one number for all three; view-space = world units) for the screen-space SSS blur (`ssss.glsl`). Applied through `ForwardRenderer::set_sss_scatter_distance` (deferred if the passes don't exist yet). In the renderer panel it is edited as **Scatter Color** (picker, normalized) × **Scatter Distance** (scalar); the panel sends `normalize(color) · distance` and splits the current value back into those two when it is set elsewhere. Default `[0.05, 0.05, 0.05]`. |
+| `sss_scatter_distance` | Global **per-channel** Burley scatter distance **colour** (`[r, g, b]`, or one number for all three) for the screen-space SSS blur (`ssss.glsl`): the ratio between channels. The blur uses `d = sss_scatter_distance · sss_max_scatter` (view-space = world units). Applied through `ForwardRenderer::set_sss_scatter_distance` (deferred if the passes don't exist yet). Renderer panel: **Scatter Distance** colour picker. Default `[1, 1, 1]`. |
+| `sss_max_scatter` | Scale of `sss_scatter_distance` (world units), as `ssss_humans.glsl` scales its LUT colour. Applied through `ForwardRenderer::set_sss_max_scatter` (deferred if the passes don't exist yet). Renderer panel: **Max Scatter** float. Default `0.05`. |
 | `msaa` | Hardware MSAA sample count baked into the renderpasses. Valid values: `1` (off), `4`, `8`. (Higher counts exist in the engine enum but the forward HDR target is `R32G32B32A32_SFLOAT`, which caps at 8× on most GPUs — values >8 are rejected with a warning.) Read via `scene_loader::peek_msaa()` *before* the renderer is constructed (it can't be changed live since MSAA is baked into renderpass attachment descriptions and pipelines). ZoneRenderer honors it automatically; ZoneExporter keeps `--msaa` from the CLI authoritative. The GUI shows the active value read-only in the Forward Renderer panel. |
 
 ---

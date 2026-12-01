@@ -1252,12 +1252,17 @@ LoadResult load_scene_json(const std::string&     scenePath,
             result.clearColor = to_vec4(jr["clear_color"], result.clearColor);
         if (jr.contains("sss_scatter_lut"))
             result.sssScatterLut = resourcesPath + jr["sss_scatter_lut"].get<std::string>();
-        // Global per-channel Burley scatter distance for the screen-space SSS blur
-        // (ssss.glsl): [r, g, b], or a single number for all three channels.
+        // Global per-channel Burley scatter distance colour for the screen-space SSS
+        // blur (ssss.glsl): [r, g, b], or a single number for all three channels.
+        // Scaled by sss_max_scatter: d = sss_scatter_distance * sss_max_scatter.
         if (jr.contains("sss_scatter_distance")) {
             const json& jd                = jr["sss_scatter_distance"];
             result.hasSssScatterDistance  = true;
-            result.sssScatterDistance     = jd.is_number() ? Vec3(jd.get<float>()) : to_vec3(jd, Vec3(0.05f));
+            result.sssScatterDistance     = jd.is_number() ? Vec3(jd.get<float>()) : to_vec3(jd, Vec3(1.0f));
+        }
+        if (jr.contains("sss_max_scatter")) {
+            result.hasSssMaxScatter = true;
+            result.sssMaxScatter    = jr["sss_max_scatter"].get<float>();
         }
         // Depth of Field — artistic focus model (see DepthOfFieldPass).
         if (jr.contains("dof")) {
@@ -1282,13 +1287,15 @@ LoadResult load_scene_json(const std::string&     scenePath,
                 fwd->load_sss_scatter_lut(result.sssScatterLut);
             if (result.hasSssScatterDistance)
                 fwd->set_sss_scatter_distance(result.sssScatterDistance);
+            if (result.hasSssMaxScatter)
+                fwd->set_sss_max_scatter(result.sssMaxScatter);
             if (result.dof.set)
                 fwd->configure_dof(result.dof.enabled, result.dof.focusDistance, result.dof.focusRange,
                                    result.dof.nearBlurScale, result.dof.farBlurScale, result.dof.maxCoC);
         }
         // 'msaa' is read separately by peek_msaa() before the renderer exists;
         // tolerate it here so warn_unknown doesn't flag a legitimate field.
-        warn_unknown(jr, {"clear_color", "sss_scatter_lut", "sss_scatter_distance", "msaa", "dof"}, "renderer");
+        warn_unknown(jr, {"clear_color", "sss_scatter_lut", "sss_scatter_distance", "sss_max_scatter", "msaa", "dof"}, "renderer");
     }
 
     warn_unknown(root, {"name", "camera", "lights", "materials", "meshes", "scene", "renderer"}, "root");

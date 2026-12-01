@@ -27,6 +27,21 @@ void BaseRenderer::init() {
                   static_cast<uint32_t>(m_settings.bufferingType),
                   m_settings.colorFormat,
                   m_settings.screenSync);
+    // The window manager may have shrunk the window during creation (e.g. a
+    // 1024x1024 request on a smaller screen), before any size callback was
+    // installed, so m_window->get_extent() can still hold the requested size
+    // while the swapchain uses the surface's real one. Passes are created from
+    // the window extent, and a presenting pass larger than the swapchain image
+    // rasterises out of bounds (VK_ERROR_DEVICE_LOST). Sync it first.
+    {
+        const Extent2D sc = m_device->get_swapchain().get_swapchain_extent();
+        const Extent2D we = m_window->get_extent();
+        if (sc.width != we.width || sc.height != we.height)
+        {
+            m_window->set_size(sc.width, sc.height);
+            m_window->set_resized(false); // passes are created at this size below
+        }
+    }
     // Init resources
     init_resources();
     // User defined renderpasses
