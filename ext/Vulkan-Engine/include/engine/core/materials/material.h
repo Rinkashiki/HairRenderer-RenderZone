@@ -54,6 +54,8 @@ class IMaterial
         HAIR_STR_EYELASH_TYPE = 7,
         // Leaves / thin foliage, lit through the thin-surface BSDF (leaf.glsl).
         LEAF_TYPE = 8,
+        // Leaves, v2: per-face leaf BSDF (leaf_v2.glsl / thin_surface_BSDF_v2.glsl).
+        LEAF_V2_TYPE = 9,
     };
 
     // Epic strand hair + its eyelash variant share geometry, uniforms, voxelization,

@@ -14,8 +14,8 @@
 //
 // Requires fresnel.glsl (fresnelSchlick) to be included first. Defines the same
 // GGX helpers as schlick_smith_BRDF.glsl, so never include both in one shader.
-// The previous, more elaborate version (Fresnel loss + tint, Hanrahan-Krueger
-// diffuse, wrap lighting) is kept in thin_surface_BSDF_experimental.glsl.
+// The per-face leaf model of the 2026-11 spec is thin_surface_BSDF_v2.glsl
+// (used by leaf_v2.glsl / LeafV2Material); this v1 file is kept for comparison.
 // =============================================================================
 
 #ifndef PI

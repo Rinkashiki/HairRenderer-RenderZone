@@ -759,6 +759,127 @@ void ObjectExplorerWidget::render() {
                 }
                 ImGui::Separator();
             }
+            if (model->get_material(i)->get_type() == IMaterial::Type::LEAF_V2_TYPE)
+            {
+                LeafV2Material* mat    = static_cast<LeafV2Material*>(model->get_material(i));
+                Vec3            albedo = mat->get_albedo();
+                if (ImGui::ColorEdit3("Albedo (c_r)", (float*)&albedo))
+                {
+                    mat->set_albedo(albedo);
+                };
+                if (mat->get_albedo_texture())
+                {
+                    float albedoWeight = mat->get_albedo_weight();
+                    if (ImGui::DragFloat("Albedo Text Weight", &albedoWeight, 0.05f, 0.0f, 1.0f))
+                    {
+                        mat->set_albedo_weight(albedoWeight);
+                    }
+                    ImGui::Image(get_image(mat->get_albedo_texture())->GUIReadHandle, texSize);
+                }
+                float opacity = mat->get_opacity();
+                if (ImGui::DragFloat("Opacity", &opacity, 0.05f, 0.0f, 1.0f))
+                {
+                    mat->set_opacity(opacity);
+                }
+                if (mat->get_albedo_texture())
+                {
+                    float weight = mat->get_opacity_weight();
+                    if (ImGui::DragFloat("Op. Text Weight", &weight, 0.05f, 0.0f, 1.0f))
+                    {
+                        mat->set_opacity_weight(weight);
+                    }
+                }
+                ImGui::Spacing();
+                if (mat->get_normal_texture())
+                {
+                    ImGui::Image(get_image(mat->get_normal_texture())->GUIReadHandle, texSize);
+                }
+                ImGui::Spacing();
+
+                float roughness = mat->get_roughness();
+                if (ImGui::DragFloat("Roughness", &roughness, 0.01f, 0.0f, 1.0f))
+                {
+                    mat->set_roughness(roughness);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Perceptual; reflection GGX alpha_r = roughness^2");
+                if (mat->get_roughness_texture())
+                {
+                    float weight = mat->get_roughness_weight();
+                    if (ImGui::DragFloat("Rough. Text Weight", &weight, 0.05f, 0.0f, 1.0f))
+                    {
+                        mat->set_roughness_weight(weight);
+                    }
+                    ImGui::Image(get_image(mat->get_roughness_texture())->GUIReadHandle, texSize);
+                }
+                float ior = mat->get_ior();
+                if (ImGui::DragFloat("IOR (eta)", &ior, 0.005f, 1.01f, 2.0f, "%.3f"))
+                {
+                    mat->set_ior(ior);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Sets F0 for the specular lobe, E and the dual-microfacet lobe");
+                float ao = mat->get_occlusion();
+                if (ImGui::DragFloat("Occlusion", &ao, 0.05f, 0.0f, 1.0f))
+                {
+                    mat->set_occlusion(ao);
+                }
+                if (mat->get_occlusion_texture())
+                {
+                    float weight = mat->get_occlusion_weight();
+                    if (ImGui::DragFloat("AO Text Weight", &weight, 0.05f, 0.0f, 1.0f))
+                    {
+                        mat->set_occlusion_weight(weight);
+                    }
+                    ImGui::Image(get_image(mat->get_occlusion_texture())->GUIReadHandle, texSize);
+                }
+
+                ImGui::SeparatorText("Transmission");
+                Vec3 transmittance = mat->get_transmittance();
+                if (ImGui::ColorEdit3("Transmittance (T)", (float*)&transmittance, ImGuiColorEditFlags_Float))
+                {
+                    mat->set_transmittance(transmittance);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Tint of the whole transmission: T * [(1 - w)(1 - E)(1 - E) c_r / pi + w tau_dm]");
+                float transDirectionality = mat->get_transmission_directionality();
+                if (ImGui::DragFloat("Transmission Directionality (w)", &transDirectionality, 0.005f, 0.0f, 1.0f))
+                {
+                    mat->set_transmission_directionality(transDirectionality);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Blend between diffuse and directional transmission (0..1):\n(1 - w) * diffuse + w * tau_dm. Thin leaves: high w.");
+                float transRoughness = mat->get_trans_roughness();
+                if (ImGui::DragFloat("Trans. Roughness", &transRoughness, 0.01f, 0.0f, 1.0f))
+                {
+                    mat->set_trans_roughness(transRoughness);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Perceptual; dual-microfacet GGX alpha_t = roughness^2");
+                float relativeRoughness = mat->get_relative_roughness();
+                if (ImGui::DragFloat("Relative Roughness", &relativeRoughness, 0.01f, 0.0f, 1.0f))
+                {
+                    mat->set_relative_roughness(relativeRoughness);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Dual-microfacet slab blend alpha_2 (Dai's alpha):\n"
+                                      "1 = rough light-side face, smooth viewed face\n"
+                                      "0 = smooth light-side face, rough viewed face\n"
+                                      "0.5 = geometric mean");
+
+                ImGui::Separator();
+                float tile_u = mat->get_tile().x;
+                float tile_v = mat->get_tile().y;
+                if (ImGui::DragFloat("Tile U", &tile_u, 0.5f, -100.0f, 100.0f))
+                {
+                    mat->set_tile({tile_u, mat->get_tile().y});
+                }
+                if (ImGui::DragFloat("Tile V", &tile_v, 0.5f, -100.0f, 100.0f))
+                {
+                    mat->set_tile({mat->get_tile().x, tile_v});
+                }
+                ImGui::Separator();
+            }
 #pragma region EPIC
             if (IMaterial::is_epic_hair_family(model->get_material(i)->get_type()))
             {

@@ -6,6 +6,30 @@ Forward-looking work for this project. Completed features are tracked in git his
 
 ## Open
 
+### Leaf BSDF v2 — remaining work (2026-12-01)
+
+The v2 model (`leaf_v2`, see the Done entry below) covers direct lights only. Still to do:
+- [x] **Diffuse transmission weighted by (1 − w) (user request, 2026-12-02).** `f_t = T ⊙ [(1 − w)(1 − E_l)(1 − E_v) c_r/π + w·τ_dm]`:
+  w now blends diffuse and lobe (thin leaves scatter and absorb less, so less diffuse). The ambient transmission gets the
+  same `(1 − w)`; `backIrr` (direct + ambient) carries it, so the SSS reconstruction stays exact. Compiles;
+  `--frames 10` on `plant_compare.json` exits 0.
+- [x] **Ambient for v2 (2026-12-02).** Diffuse only: reflection `(1 − E_v)·c_r·irr(n)`, transmission
+  `T·(1 − E_v)·c_r·irr(−n)`, both × AO; flat ambient lights both sides when IBL is off. User decisions: one `(1 − E_v)`
+  (no entry factor, not Ē), AO on both, same split for flat ambient; no ambient lobe/specular (no prefiltered env map).
+  Irradiance map confirmed to store E/π (`irradiance_compute.glsl`), so no extra π. SSS: reflected → `diffuseIrr`,
+  transmitted → `backIrr`, exact. Compiles; `--frames 10` on `plant_compare.json` exits 0.
+- [ ] **Transmission shadow bias** (spec open point 4). With the light behind the leaf the opposite
+  face is in the shadow map; the test needs a bias through the leaf thickness. Shadows are still v1's.
+- [ ] **Visual validation** in ZoneRenderer (`plant_test_v2.json`, front- and back-lit; compare to
+  `plant_test.json`). The headless check could not run, see the next item.
+- [ ] **ZoneExporter segfault in a Debug preset build** (not leaf-related; reproduced on the default
+  `maria.json`): `HairScatteringPass::setup_uniforms` → `set_descriptor_write` of
+  `ResourceManager::HAIR_FAR_FIELD_DIST` (binding 2) crashes in the NVIDIA driver during
+  `renderer->init()`. Also: `discover_resources_path()` does not find `resources/` from a preset
+  build dir (`build/<preset>/`); it only checks `<exe>/resources` and `<exe>/../resources`.
+- [ ] Optional: per-face parameters on real assets (front/back faces as separate primitives) once the
+  fits exist; τ_dm reciprocity (Dai's asymmetric denominators) if the fits show it matters.
+
 ### Viewport selection, outline + gizmo overhaul + GUI theme (2026-09-28) — done, validated by the user
 
 Supersedes the 2026-07-27 deferred "viewport selection + outline" note. User decisions (2026-09-28):
@@ -467,6 +491,84 @@ Remaining steps once the bundling is fixed:
 ---
 
 ## Done
+
+### Leaf BSDF v2 — per-face reflection + dual-microfacet transmission (2026-12-01)
+
+Implements Sergio's "Real-Time Leaf BSDF: Model Specification" (2026-11-30) as a new material
+next to v1. User decisions: new type (v1 kept); one parameter set per material (one face);
+`ior` editable; τ_dm uses the reflection lobe's GGX D, **Frostbite `V_SmithGGXCorrelated`** and
+Schlick F; Roth's equations resolved against **Dai et al. 2009**; ambient and shadows left as v1.
+- `scripts/BRDFs/thin_surface_BSDF_v2.glsl`: `ThinSurfaceBSDFv2` + `evalThinSurfaceBSDFv2`
+  (reflection `(1 − E_v) c_r/π + D·V·F`; transmission `T ⊙ [(1 − E_l)(1 − E_v) c_r/π + w τ_dm]`,
+  `τ_dm = √(τ_t τ_b)`, Dai Eqs. 4–11), `leafV2ClampTransmittance` (`T ≤ 1/c_r − 1` per pixel).
+- `scripts/BRDFs/leaf_albedo_lut.glsl` (generated, 32×32 `vec2(A, B)`, 65536 GGX samples/cell) +
+  `tools/gen_leaf_albedo_lut.py`. `E = F0·A + B`, so IOR edits need no regeneration.
+- `forward/leaf_v2.glsl`, `LeafV2Material` (`leaf_v2.h/cpp`, `LEAF_V2_TYPE = 9`, UBO slots 1–7),
+  forward-pass pipeline, `build_leaf_v2` (JSON `"leaf_v2"`), GUI block (IOR, transmittance, transmission directionality, roughnesses…),
+  `resources/scenes/plant_test_v2.json`. SCENE.md §6.9, CLAUDE.md updated.
+- Deleted `thin_surface_BSDF_experimental.glsl` (and its references).
+- **Normal-mapped ambient on both leaf shaders (user request, 2026-12-02):** `leaf.glsl` and `leaf_v2.glsl` feed the IBL
+  ambient (`computeAmbient` + `computeAmbientKdIrradiance`) with `ambientN = hasNormalTexture ? normalize(mat3(camera.invView)
+  * bsdf.normal) : normalize(v_modelNormal)` (bsdf.normal is view space). Shadows still use the geometric normal. Both
+  compile; `--frames 10` on `plant_compare.json` exits 0 (its leaves have no normal map, so no visual change there).
+- **T bounded to [0, 1] per channel (user request, 2026-12-02):** `leaf_v2.glsl` clamps `transmittance` per channel;
+  the GUI colour picker lost its HDR flag. Replaces the removed `1/c_r − 1` energy clamp with a plain unit bound.
+- **Transmission reworked, T clamp removed (user request, 2026-12-02):** `f_t = T ⊙ [(1 − E_l)(1 − E_v) c_r/π + w·τ_dm]`
+  (first cut had T on the diffuse term only; corrected the same day so T tints the lobe too). T is no longer clamped (`leafV2ClampTransmittance` and its ε removed); w is
+  clamped to [0, 1] and weights the lobe directly (the per-channel split `s` is gone). The two terms are
+  independent, so w adds light and the earlier `c_r(1 + T) ≤ 1` energy bound no longer applies. `backIrr` carries
+  `T(1 − E_l)(1 − E_v)`. Scene values kept (`plant_compare.json` w = 0.3333 now means lobe weight 0.333).
+  Verified: leaf_v2 compiles; `--frames 10` on `plant_compare.json` exits 0, no unknown keys.
+- **Bounded transmission directionality (user request, 2026-12-02):** `s = w/(w + (1 − w)·max(c_r, ε))` with
+  `w ∈ [0, 1]` (was `w/(w + c_r)`, `w ≥ 0`, which could never reach a fully directional result). Same family: the
+  old unbounded w is the odds `w/(1 − w)` of the new one; budget, energy bound and unnormalized lobe unchanged.
+  Shader clamps w to [0, 1]; GUI slider 0–1; material default 1.0 → 0.5 (= old 1.0). Scene values converted with
+  `new = old/(1 + old)` to keep their look: `plant_compare.json` 0.5 → 0.3333, `plant_test_v2.json` 1.0 → 0.5.
+  ε = 1e-3 (shared with the T bound).
+- **Relative roughness (user request, 2026-12-02):** the dual-microfacet slab blend α₂ is now a material parameter,
+  `relative_roughness` (JSON + GUI slider, `dataSlot7.y`, default 0.5 so existing looks are unchanged):
+  `ln τ_dm = α₂ ln τ_t + (1 − α₂) ln τ_b` (Dai Eq. 11), τ_t = rough light-side face. α₂ = 0 / 1 return τ_b / τ_t
+  directly (`pow(0,0)` is undefined in GLSL). Added explicitly (0.5) to `plant_test_v2.json` and `plant_compare.json`.
+  Verified: leaf_v2 compiles; `--frames 10` on `plant_compare.json` exits 0, no unknown keys.
+- **Exact Fresnel in τ_dm (user decision, 2026-12-02, "for now"):** the four Fresnel transmittances in τ_t / τ_b use
+  the full dielectric equations `F = (Rs + Rp)/2` in Walter et al.'s form (Dai's reference; Roth Eqs. 21–23), at Dai's
+  cosines `i·h_t`, `i′·z₊`, `i′·h_b`, `i·z₊`, η air→slab, 1/η slab→air, TIR → 1 (`tsv2_fresnelDielectric`). The
+  reflection lobe and E keep Schlick. Verified: matches `(Rs + Rp)/2` to 2e-15; numpy reference unchanged in
+  character (finite/≥ 0, peaks 0°→0°, 30°→29.8°, 60°→58.4°, `∫τ_dm μ_v dω` = 0.890, reciprocity 9% median /
+  35% max); leaf_v2 compiles; `--frames 10` on `plant_compare.json` exits 0.
+- **Transmission as a split budget (spec update, 2026-12-01):** `f_t = T⊙c_r⊙[(1 − s)·D̂ + s·τ_dm]`,
+  `D̂ = (1 − E_l)(1 − E_v)/π`, `s = w/(w + c_r)` per channel (was `T⊙[(1 − E_l)(1 − E_v)c_r/π + w·τ_dm]`,
+  where w added energy). w now only reshapes transmission; the total is bounded by `T⊙c_r`. τ_dm stays
+  unnormalized (the doc's optional `/(1 − F0)²` was not applied). `backIrr` carries the `(1 − s)` diffuse share.
+- **Renamed (user request, 2026-12-01):** tint `T` → **transmittance** (JSON `transmittance`), lobe weight `w` →
+  **transmission directionality** (JSON `transmission_directionality`), in code, GUI, shaders and docs.
+  `plant_compare.json` (v1 | v2 side by side, the launch scene) carries the user's tuned values: SSS scatter
+  distance `#DDFF1A`, max scatter 0.037, v1 `spec_trans` = v2 `transmittance` = `#8FB019`.
+- **Perceptual roughness (user decision, 2026-12-01):** every other GGX roughness in the engine (skin via
+  `schlick_smith_BRDF.glsl`, `leaf` v1, IBL) is perceptual, so v2's are too. JSON keys renamed
+  `alpha_r`/`alpha_t` → `roughness` (+ `_texture`/`_weight`) / `trans_roughness`; `leaf_v2.glsl`
+  squares them into α_r / α_t (BSDF and E table unchanged, in α). Scenes moved from α 0.5 to
+  roughness 0.7 (≈ √0.5, and v1's value).
+- **Screen-space SSS kept (user decision, 2026-12-01):** same wiring as v1 (mask 1, `diffuseIrr` /
+  `backIrr` accumulated by the BSDF + ambient, exact-reconstruction rule), so v2 leaves also get SSAO.
+  It was briefly removed (mask 0) and then restored at the user's request.
+
+**Issues found / solutions:**
+- Roth et al. print ω_o with +z; taken literally, Eq. 26 gives `h_b·z < 0` and the X⁺ of GGX zeroes
+  τ_b (so τ_dm ≡ 0). Dai's convention (o points to the viewer on the far side) fixes it, and Dai's
+  appendix confirms the Eq. 5 Jacobian uses the external `o` and that there is no η² factor.
+- The table's Monte Carlo overshoots `A + B > 1` by up to 4e-3 at grazing μ → 0; those cells are
+  rescaled to 1 (single-scattering albedo ≤ 1).
+- τ_dm is not exactly reciprocal under l↔v (Dai's τ_t / τ_b denominators): ~10% median, 35% max.
+
+**Verified:**
+- numpy reference (scratchpad): `4μ_lμ_v·V` = height-correlated G2 to 1e-12; τ_dm finite and ≥ 0
+  over a direction grid; `h·z₊ ≥ 0.05` at η = 1.45; peak at straight-through (0°→0°, 30°→29.8°,
+  60°→59°); `∫ τ_dm μ_v dω` = 0.89 (normal light, α_t = 0.3).
+- glslc compiles `leaf_v2.glsl` (both stages) and `leaf.glsl`; ZoneExporter's precompile embeds it
+  (only the 3 known skips). Debug `ZoneRenderer` builds; `--frames 10` on `plant_test_v2.json` exits 0
+  with only pre-existing validation message types and no unknown-key warnings.
+- **Not verified:** the visual look — the ZoneExporter render crashed for an unrelated reason (see Open).
 
 ### Device lost at startup on small screens — passes sized from the requested window, not the swapchain (2026-11-28)
 

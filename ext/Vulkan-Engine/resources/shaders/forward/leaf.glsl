@@ -222,13 +222,17 @@ void main() {
     // The ambient diffuse also goes into diffuseIrr so the SSS pass blurs it:
     // the stored irradiance is kD * irradiance (no albedo) scaled by PI, so that
     // (albedo / PI) * diffuseIrr == ambient * ao exactly.
+    // World-space normal for the ambient lookup: the normal-mapped shading normal
+    // (bsdf.normal is in view space) when a normal map is bound, else the geometric one.
+    vec3 ambientN = material.hasNormalTexture ? normalize(mat3(camera.invView) * bsdf.normal)
+                                              : normalize(v_modelNormal);
     vec3 ambient;
     if(scene.useIBL){
         vec3 camDir = normalize(camera.position.xyz-v_modelPos);
         ambient = computeAmbient(
             irradianceMap,
             scene.envRotation,
-            v_modelNormal,
+            ambientN,
             camDir,
             bsdf.albedo,
             bsdf.F0,
@@ -238,7 +242,7 @@ void main() {
         diffuseIrr += PI * computeAmbientKdIrradiance(
             irradianceMap,
             scene.envRotation,
-            v_modelNormal,
+            ambientN,
             camDir,
             bsdf.F0,
             0.0,

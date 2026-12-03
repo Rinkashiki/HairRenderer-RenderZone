@@ -166,6 +166,7 @@ Discriminated by `"type"`:
 |--------|-------|
 | `pbr` | `PhysicallyBasedMaterial` |
 | `leaf` | `LeafMaterial` (see §6.8) |
+| `leaf_v2` | `LeafV2Material` (see §6.9) |
 | `haircard` | `HairCardMaterial` |
 | `hairepic` | `HairEpicMaterial` |
 | `eyelash` | `EyelashMaterial` (see §6.3) |
@@ -365,6 +366,42 @@ no two-sided normal flipping. Every field is also editable in the HairViewer mat
 | `spec_trans` | vec3 or number | `[1, 1, 1]` | Per-channel fraction of the light hitting the back face that passes through the blade. It alone controls how much light is transmitted (`0` = none). A number applies to all three channels. |
 | `diff_trans` | float | `1.0` | `[0, 2]`. Diffuse share of the transmitted light (the rest goes to the specular-transmission lobe), and how much diffuse reflection it takes away. `1` = half diffuse, half specular. |
 | `culling` | `"back"` \| `"front"` \| `"none"` | `"none"` | Same as `pbr`. |
+
+### 6.9 `leaf_v2`
+
+`LeafV2Material`, the per-face leaf BSDF of the 2026-11 spec, rendered by `forward/leaf_v2.glsl`
+through `scripts/BRDFs/thin_surface_BSDF_v2.glsl`. A material holds **one leaf face**
+(adaxial or abaxial); give the two faces separate materials once an asset splits them into
+primitives (e.g. via `extra_materials` + `primitive_materials`). Reflection is a Lambert term
+weighted by `(1 − E)` plus GGX Cook-Torrance; transmission is `T ⊙ [(1 − w)(1 − E)(1 − E) c_r/π + w τ_dm]`: `w` blends a diffuse term and the
+dual-microfacet lobe (Dai et al. 2009), both tinted by `T`.
+Roughnesses are **perceptual**, like `leaf` and `pbr` (the shader uses GGX α = roughness²). Ambient is diffuse only:
+reflection `(1 − E)·c_r·irradiance(n)` plus transmission `T·(1 − w)·(1 − E)·c_r·irradiance(−n)`. Shadows are still v1's
+(see the TODO in `leaf_v2.glsl`). Screen-space SSS (and SSAO) apply as for `leaf`.
+Every field is editable in the material panel.
+
+| Field | Type | Default | Purpose |
+|-------|------|---------|---------|
+| `albedo` | vec3 | `[0.5,0.5,0.5]` | `c_r`, the diffuse reflectance colour. |
+| `albedo_texture` | texref | (none) | |
+| `albedo_weight` | float | `1.0` | Weight between `albedo` and the texture. |
+| `opacity` | float | `1.0` | `< 1` enables alpha test. |
+| `opacity_weight` | float | `0.0` | Weight between `opacity` and the albedo texture's alpha. `> 0` enables alpha test. |
+| `roughness` | float | `0.7` | Reflection roughness (perceptual; α_r = roughness²). Drives `f_s` and both `(1 − E)` factors. |
+| `roughness_texture` | texref | (none) | Perceptual. Accepts a packed-atlas channel suffix (`:g`). |
+| `roughness_weight` | float | `1.0` | |
+| `trans_roughness` | float | `0.7` | Transmission roughness of the dual-microfacet lobe (perceptual; α_t = trans_roughness²). |
+| `relative_roughness` | float | `0.5` | Dual-microfacet slab blend α₂ (Dai's α), `[0, 1]`: `τ_dm = τ_top^α₂ · τ_bot^(1−α₂)`. 1 = rough light-side face / smooth viewed face, 0 = the opposite, 0.5 = geometric mean. |
+| `ior` | float | `1.45` | Slab index of refraction η; sets `F0 = ((η−1)/(η+1))²` for `f_s`, `E` and the lobe. |
+| `transmittance` | vec3 or number | `[1, 1, 1]` | `T`: tint of the whole transmission, `T ⊙ [(1 − w)(1 − E)(1 − E) c_r/π + w τ_dm]`. Clamped to `[0, 1]` per channel. A number applies to all three channels. |
+| `transmission_directionality` | float | `0.5` | `w`, clamped to `[0, 1]` in the shader: blend between diffuse transmission (weight `1 − w`, direct and ambient) and the dual-microfacet lobe (weight `w`). |
+| `occlusion` | float | `1.0` | |
+| `occlusion_texture` | texref | (none) | Accepts a packed-atlas channel suffix (`:r`). |
+| `occlusion_weight` | float | `1.0` | |
+| `normal_texture` | texref | (none) | |
+| `culling` | `"back"` \| `"front"` \| `"none"` | `"none"` | Same as `pbr`. |
+
+Example: `resources/scenes/plant_test_v2.json`.
 
 ### 6.7 Texture references (`texref`)
 

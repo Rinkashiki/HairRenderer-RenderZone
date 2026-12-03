@@ -319,6 +319,17 @@ void ForwardPass::setup_shader_passes() {
     leafPass->graphicSettings.samples          = samples;
     m_shaderPasses[IMaterial::Type::LEAF_TYPE] = leafPass;
 
+    // Leaves, v2: per-face leaf BSDF (reflection + dual-microfacet transmission).
+    GraphicShaderPass* leafV2Pass =
+        new GraphicShaderPass(m_device->get_handle(), m_renderpass, m_imageExtent, get_engine_resources_path() + "shaders/forward/leaf_v2.glsl");
+    leafV2Pass->settings.descriptorSetLayoutIDs = {{GLOBAL_LAYOUT, true}, {OBJECT_LAYOUT, true}, {OBJECT_TEXTURE_LAYOUT, true}};
+    leafV2Pass->graphicSettings.attributes      = {
+        {POSITION_ATTRIBUTE, true}, {NORMAL_ATTRIBUTE, true}, {UV_ATTRIBUTE, true}, {TANGENT_ATTRIBUTE, true}, {COLOR_ATTRIBUTE, false}};
+    leafV2Pass->graphicSettings.blendAttachments = blendAttachments;
+    leafV2Pass->graphicSettings.dynamicStates    = dynamicStates;
+    leafV2Pass->graphicSettings.samples          = samples;
+    m_shaderPasses[IMaterial::Type::LEAF_V2_TYPE] = leafV2Pass;
+
     GraphicShaderPass* hairStrandPass =
         new GraphicShaderPass(m_device->get_handle(), m_renderpass, m_imageExtent, get_engine_resources_path() + "shaders/forward/hair_strand.glsl");
     hairStrandPass->settings.descriptorSetLayoutIDs = {{GLOBAL_LAYOUT, true}, {OBJECT_LAYOUT, true}, {OBJECT_TEXTURE_LAYOUT, false}};

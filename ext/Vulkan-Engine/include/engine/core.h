@@ -26,6 +26,7 @@
 #include <engine/core/materials/hair_disney.h>
 #include <engine/core/materials/hair_card.h>
 #include <engine/core/materials/leaf.h>
+#include <engine/core/materials/leaf_v2.h>
 
 #include <engine/core/animation.h>
 #include <engine/core/animation_json.h>
